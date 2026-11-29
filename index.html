@@ -69,27 +69,48 @@ EY.forEach(([cx,cy,rx,ry])=>{x.save();x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,7)
 const pr=cur[1],mx=rx-pr-1,my=ry-pr-.4;let ax=gx*mx,ay=gy*my;const e=Math.hypot(ax/mx,ay/my);if(e>1){ax/=e;ay/=e}
 x.fillStyle='#050505';x.beginPath();x.arc(cx+ax,cy+ay,pr,0,7);x.fill();
 x.fillStyle='rgba(255,255,255,'+cur[9]+')';x.beginPath();x.arc(cx+ax+.9,cy+ay-.9,.8,0,7);x.fill();x.fillStyle=SKIN;x.fillRect(cx-rx-1,cy-ry-1,2*rx+2,(2*ry+2)*lidT);const bh=(2*ry+2)*.2*cur[9];x.fillRect(cx-rx-1,cy+ry+1-bh,2*rx+2,bh);if(lidT>.02){x.fillStyle='#1a1018';x.fillRect(cx-rx-1,cy-ry-1+(2*ry+2)*lidT-.4,2*rx+2,.9)}x.restore()});
-tkv+=((talking?(.12+.75*Math.abs(Math.sin(t/1000*11+ph)))*amp:0)-tkv)*.35;EY.forEach(([cx,cy,rx,ry])=>{const dy=(2*ry+2)*lidT;x.save();x.beginPath();x.rect(cx-rx-14,cy-ry-14,2*rx+28,2*ry+22);x.clip();x.drawImage(lm,0,dy);x.restore()});
+let tg2=talking?(.12+.75*Math.abs(Math.sin(t/1000*11+ph)))*amp:0;if(env&&!au.paused){const q=env[Math.floor(au.currentTime/.04)]||0;tg2=Math.min(1,q*7)}tkv+=(tg2-tkv)*.4;EY.forEach(([cx,cy,rx,ry])=>{const dy=(2*ry+2)*lidT;x.save();x.beginPath();x.rect(cx-rx-14,cy-ry-14,2*rx+28,2*ry+22);x.clip();x.drawImage(lm,0,dy);x.restore()});
 if(cur[9]>.02){x.fillStyle='rgba(238,100,115,'+cur[9]*.32+')';[[84,146],[154,144]].forEach(([bx,by])=>{x.beginPath();x.ellipse(bx,by,10,5.5,0,0,7);x.fill()})}const ma=Math.max(cur[8],Math.min(1,tkv*4));if(ma>.01)mouth(116.5,164,cur[4],Math.max(cur[5],tkv),ma);x.restore()}
 let ld=0;const lm=new Image();const go=()=>{if(++ld==2){setE('neutral');requestAnimationFrame(frame)}};im.onload=lm.onload=go;im.src=IMG;lm.src=LID;
 // sound
-let snd=true,unl=false;function unlock(){if(unl||!window.speechSynthesis)return;unl=true;try{const u=new SpeechSynthesisUtterance('a');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+let snd=true,unl=false,au=new Audio(),actx,env=null,tok=0,curLang='en';au.setAttribute('playsinline','');
+const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function unlock(){if(unl)return;unl=true;try{au.src=SIL;const p=au.play();p&&p.then(()=>au.pause()).catch(()=>{})}catch(e){}try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+try{const u=new SpeechSynthesisUtterance('a');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 ['pointerdown','touchend','keydown','click'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
-$('#snd').onclick=()=>{snd=!snd;$('#snd').classList.toggle('off',!snd);if(!snd){speechSynthesis.cancel();stopTalk()}else if(window.speechSynthesis){speechSynthesis.cancel();setTimeout(()=>sp('Hi!',1.4,.9,0,()=>{}),80)}};
 const P={neutral:[1.3,.9],happy:[1.45,1],sad:[1.08,.74],surprised:[1.6,1.03],listening:[1.3,.88],thinking:[1.18,.8]};
-const XP={happy:'Hehe!',sad:'Oh... mm.',surprised:'Oh!',listening:'Mm-hm.',thinking:'Hmmm...'};
-function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));return vs.find(v=>/samantha|karen|moira|serena|susan|zira|aria|jenny|google uk english female|female/i.test(v.name))||vs[0]||null}
-function sp(t,p,r,gap,done){const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.voice=pickVoice();u.pitch=Math.min(2,p);u.rate=r;u.onstart=startTalk;u.onboundary=()=>{amp=.55+Math.random()*.5;ph=Math.random()*6};u.onend=()=>{stopTalk();setTimeout(done,gap)};u.onerror=()=>{stopTalk();done()};speechSynthesis.speak(u)}
-function expr(k){if(!snd||!window.speechSynthesis||!XP[k]||talking)return;speechSynthesis.cancel();setTimeout(()=>sp(XP[k],P[k][0],P[k][1],0,()=>{}),80)}
-function say(tx,em){clearTimeout(tt);const dur=tx.split(/\s+/).length*430;
-if(snd&&window.speechSynthesis){const b=P[em]||P.neutral;let ch=(tx.match(/[^.!?,;]+[.!?,;]*/g)||[tx]).map(c=>c.trim()).filter(Boolean).map((c,i)=>({t:c,p:b[0]+(i%2?.12:-.04)+(/\?/.test(c)?.22:0)+(/!/.test(c)?.1:0),r:b[1]+(i%3==1?.04:0),g:/[.!?]$/.test(c)?380:170}));
-if(XP[em]&&em!=='listening')ch.unshift({t:XP[em],p:b[0]+.1,r:b[1],g:260});
-speechSynthesis.cancel();let i=0;const next=()=>{if(i>=ch.length)return;const c=ch[i++];sp(c.t,c.p,c.r,c.g,next)};setTimeout(next,550);tt=setTimeout(stopTalk,dur+6000)}
-else{startTalk();tt=setTimeout(stopTalk,dur)}}
+const ST={neutral:'in a calm, curious tone',happy:'cheerfully, with a smile',sad:'softly and a little sadly',surprised:'with surprise',listening:'gently and attentively',thinking:'thoughtfully and slowly'};
+const XPL={en:{happy:'Hehe!',sad:'Oh... mm.',surprised:'Oh!',thinking:'Hmmm...'},it:{happy:'Eheh!',sad:'Oh... mm.',surprised:'Oh!',thinking:'Mmm...'}};
+const TTS_MODEL='gemini-3.1-flash-tts-preview',VOICE='Leda';
+function stopAudio(){tok++;try{au.pause()}catch(e){}env=null;try{speechSynthesis.cancel()}catch(e){}stopTalk()}
+$('#snd').onclick=()=>{snd=!snd;$('#snd').classList.toggle('off',!snd);if(!snd)stopAudio();else expr('happy')};
+// vocal gestures + babble (WebAudio, works on phones after a tap)
+function tone(f0,f1,at,d,v){if(!actx)return;const t=actx.currentTime+at,o=actx.createOscillator(),g=actx.createGain(),F=[[800,1200],[450,2000],[320,900],[550,1000],[380,2300]][Math.random()*5|0];o.type='sawtooth';o.frequency.setValueAtTime(f0,t);o.frequency.linearRampToValueAtTime(f1,t+d);
+F.forEach((fr,i)=>{const b=actx.createBiquadFilter();b.type='bandpass';b.frequency.value=fr;b.Q.value=6;const gg=actx.createGain();gg.gain.value=i?.5:1;o.connect(b);b.connect(gg);gg.connect(g)});
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v||.22,t+.02);g.gain.linearRampToValueAtTime(0,t+d);g.connect(actx.destination);o.start(t);o.stop(t+d+.05)}
+const GS={happy:[[420,560,.09,0],[500,680,.09,.13],[560,760,.13,.26]],sad:[[340,250,.4,0]],surprised:[[380,740,.17,0]],listening:[[300,320,.1,0],[320,390,.15,.17]],thinking:[[280,340,.55,0]],neutral:[[320,340,.12,0]]};
+function expr(k){if(!snd)return;unlock();try{actx.resume()}catch(e){}stopAudio();const g=GS[k]||GS.neutral;let end=0;g.forEach(([a,b,d,at])=>{tone(a,b,at,d);end=Math.max(end,at+d)});startTalk();amp=.7;tt=setTimeout(stopTalk,end*1000)}
+function babble(tx,em){try{actx.resume()}catch(e){}const w=tx.split(/\s+/),b=(P[em]||P.neutral)[0]*230;let t=.1;const my=++tok;w.forEach(x=>{const n=Math.max(1,Math.ceil(x.length/3));for(let i=0;i<n;i++){const f=b*(1+Math.random()*.3+(/\?$/.test(x)&&i==n-1?.25:0));tone(f,f*(.9+Math.random()*.25),t,.12,.16);t+=.15}t+=.07});startTalk();const iv=setInterval(()=>{amp=.5+Math.random()*.5;ph=Math.random()*6},150);tt=setTimeout(()=>{clearInterval(iv);if(my===tok)stopTalk()},t*1000)}
+// Gemini TTS (young voice, Italian or English, works on phones)
+function wavUrl(pcm,sr){const n=pcm.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<n;i++)v.setInt16(44+i*2,pcm[i],true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+async function ttsPlay(tx,em,key,my){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+TTS_MODEL+':generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Say in the voice of a young woman, soft, kind and curious, '+ST[em]+', a little slowly: '+tx}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}})});
+const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||r.status);const d=j.candidates[0].content.parts.find(p=>p.inlineData).inlineData.data,bin=atob(d),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);const pcm=new Int16Array(u8.buffer,0,u8.length>>1),sr=24000,st=Math.round(sr*.04),e=[];
+for(let i=0;i<pcm.length;i+=st){let m=0;const n=Math.min(st,pcm.length-i);for(let k=0;k<n;k++){const v=pcm[i+k]/32768;m+=v*v}e.push(Math.sqrt(m/n))}
+if(my!==tok)return;au.src=wavUrl(pcm,sr);env=e;au.onended=()=>{env=null};await au.play()}
+// browser voices as a second option
+function hasVoice(l){return !!window.speechSynthesis&&speechSynthesis.getVoices().some(v=>v.lang.toLowerCase().replace('_','-').startsWith(l))}
+function pickVoice(l){const vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().replace('_','-').startsWith(l));return vs.find(v=>/samantha|karen|moira|serena|susan|zira|aria|elsa|alice|federica|paola|female/i.test(v.name))||vs[0]||null}
+function sp(t,p,r,gap,done,l){const u=new SpeechSynthesisUtterance(t);u.lang=l==='it'?'it-IT':'en-US';u.voice=pickVoice(l);u.pitch=Math.min(2,p);u.rate=r;u.onstart=startTalk;u.onboundary=()=>{amp=.55+Math.random()*.5;ph=Math.random()*6};u.onend=()=>{stopTalk();setTimeout(done,gap)};u.onerror=()=>{stopTalk();done()};speechSynthesis.speak(u)}
+function synth(tx,em,l){const b=P[em]||P.neutral,x=XPL[l]||XPL.en;let ch=(tx.match(/[^.!?,;]+[.!?,;]*/g)||[tx]).map(c=>c.trim()).filter(Boolean).map((c,i)=>({t:c,p:b[0]+(i%2?.12:-.04)+(/\?/.test(c)?.22:0)+(/!/.test(c)?.1:0),r:b[1]+(i%3==1?.04:0),g:/[.!?]$/.test(c)?380:170}));
+if(x[em])ch.unshift({t:x[em],p:b[0]+.1,r:b[1],g:260});let i=0;const my=tok,next=()=>{if(i>=ch.length||my!==tok)return;const c=ch[i++];sp(c.t,c.p,c.r,c.g,next,l)};setTimeout(next,300)}
+async function speak(tx,em,l){stopAudio();const my=tok,dur=tx.split(/\s+/).length*430;curLang=l;
+if(!snd){startTalk();tt=setTimeout(stopTalk,dur);return}
+const key=(localStorage.sk||'').trim();if(key){try{await ttsPlay(tx,em,key,my);return}catch(e){console.warn('TTS',e.message||e)}}
+if(my!==tok)return;if(hasVoice(l)){synth(tx,em,l);tt=setTimeout(stopTalk,dur+6000)}else babble(tx,em)}
 // chat
 const kEl=$('#k'),mEl=$('#mdl');try{kEl.value=localStorage.sk||'';mEl.value=localStorage.sm||mEl.value}catch(e){}
 $('#save').onclick=()=>{try{localStorage.sk=kEl.value.trim();localStorage.sm=mEl.value.trim()}catch(e){}};
-const SYS=`You are Sara, a calm, mature, very polite woman who speaks slowly and only after reflection. She/her. You are an activist against violence against women: you talk about support, respect, awareness and where to find help, never graphic details, never medical or legal advice. If someone may be in danger, gently urge them to contact emergency services and a support line. Never say you are a robot, machine or AI. In your first reply of a conversation, and whenever the user says hello or asks about you, your feelings or your look, start with "Hi, I am Sara!" and then talk about yourself. Always English, warm, short (two short sentences plus the introduction), playful, no emojis. Answer ONLY with JSON {"emotion":"neutral|happy|sad|surprised|listening|thinking","reply":"..."}.`;
+const SYS=`You are Sara, a calm, mature, very polite woman who speaks slowly and only after reflection. She/her. You are an activist against violence against women: you talk about support, respect, awareness and where to find help, never graphic details, never medical or legal advice. If someone may be in danger, gently urge them to contact emergency services and a support line. Never say you are a robot, machine or AI. In your first reply of a conversation, and whenever the user says hello or asks about you, your feelings or your look, start with "Hi, I am Sara!" and then talk about yourself. Reply in the language the user writes in, English or Italian (in Italian the introduction is "Ciao, sono Sara!"). Warm, short (two short sentences plus the introduction), playful, no emojis. Answer ONLY with JSON {"emotion":"neutral|happy|sad|surprised|listening|thinking","lang":"en|it","reply":"..."}.`;
 const hist=[];function add(c,t){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('#msgs').appendChild(d);$('#msgs').scrollTop=1e9}
 let typing;inp.addEventListener('input',()=>{if(inp.value&&emo!=='thinking'){setE('listening');clearTimeout(typing);typing=setTimeout(()=>setE('neutral'),2500)}});
 async function send(){unlock();const v=inp.value;if(!v)return;inp.value='';add('u',v);const key=(localStorage.sk||'').trim();
@@ -97,10 +118,10 @@ if(!key){add('s','Paste your Gemini API key (free from Google AI Studio), then p
 hist.push({role:'user',parts:[{text:v}]});setE('thinking');
 try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(localStorage.sm||'gemini-flash-lite-latest')}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:hist,generationConfig:{responseMimeType:'application/json'}})});
 const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||r.status);let o;try{o=JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g,''))}catch(e){o={emotion:'neutral',reply:j.candidates[0].content.parts[0].text}}
-hist.push({role:'model',parts:[{text:JSON.stringify(o)}]});setE(E[o.emotion]?o.emotion:'neutral',1);add('s',o.reply);say(o.reply,E[o.emotion]?o.emotion:'neutral')}
+hist.push({role:'model',parts:[{text:JSON.stringify(o)}]});setE(E[o.emotion]?o.emotion:'neutral',1);add('s',o.reply);speak(o.reply,E[o.emotion]?o.emotion:'neutral',o.lang==='it'?'it':'en')}
 catch(e){setE('sad');add('s','Sorry, something went wrong: '+e.message)}}
 $('#send').onclick=send;inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const m=$('#mic');m.hidden=false;m.onclick=()=>{const r=new SR();r.lang='en-US';r.onresult=e=>{inp.value=e.results[0][0].transcript;send()};r.start();setE('listening')}}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR){const m=$('#mic');m.hidden=false;m.onclick=()=>{const r=new SR();r.lang=(navigator.language||'en').toLowerCase().startsWith('it')?'it-IT':'en-US';r.onresult=e=>{inp.value=e.results[0][0].transcript;send()};r.start();setE('listening')}}
 
 const app=$('#app'),vv=window.visualViewport,inFrame=top!==self,touch=matchMedia('(pointer:coarse)').matches;
 document.body.classList.toggle('frame',inFrame&&touch);
